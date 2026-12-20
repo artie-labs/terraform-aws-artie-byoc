@@ -126,6 +126,7 @@ Do not change the Kubernetes version here. Artie upgrades the cluster, and this 
 4. Empty the state bucket, and delete its old versions too.
 5. Run `terraform destroy`.
 6. Delete your network last, because this module tags your subnets.
+7. Delete the CloudWatch log group `/aws/eks/<cluster_name>/cluster`. EKS creates it, so Terraform does not delete it.
 
 ## Tests
 
