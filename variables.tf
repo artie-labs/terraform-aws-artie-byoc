@@ -1,0 +1,102 @@
+variable "cluster_name" {
+  type        = string
+  description = "EKS cluster name. Every role, bucket and file system name starts with or contains it."
+
+  validation {
+    condition     = can(regex("^[a-z]([a-z0-9-]{0,36}[a-z0-9])?$", var.cluster_name))
+    error_message = "cluster_name must start with a letter, use only lowercase letters, digits and hyphens, not end with a hyphen, and have at most 38 characters."
+  }
+}
+
+variable "kubernetes_version" {
+  type = string
+}
+
+variable "subnet_ids" {
+  type        = list(string)
+  description = "Private subnets for the cluster, its nodes and its file system. Use at least two availability zones, with one subnet in each."
+}
+
+variable "load_balancer_subnet_ids" {
+  type        = list(string)
+  description = "Public subnets for the load balancer that Artie's control plane calls. Use the same availability zones."
+}
+
+variable "create_nodegroup_service_linked_role" {
+  type        = bool
+  default     = true
+  description = "Create the AWS service-linked role for EKS nodegroups. Set to false if the account already has it."
+}
+
+variable "artie_principal_arn" {
+  type        = string
+  description = "The one Artie IAM identity that may assume the deploy role."
+}
+
+variable "external_id" {
+  type        = string
+  description = "External ID that Artie must send to assume the deploy role."
+
+  validation {
+    condition     = length(var.external_id) >= 16
+    error_message = "external_id must have at least 16 characters."
+  }
+}
+
+variable "artie_cidrs" {
+  type        = list(string)
+  description = "Artie control plane addresses that may reach the cluster API."
+}
+
+variable "artie_can_create_nodegroups" {
+  type        = bool
+  default     = true
+  description = "Let Artie create and delete nodegroups in this cluster. AWS cannot limit these to some subnets of the VPC, so use a VPC only for Artie, or set this to false and create the nodegroup yourself."
+}
+
+variable "ebs_kms_key_arn" {
+  type        = string
+  default     = null
+  description = "Customer-managed KMS key for node and pod disks. It must exist before you apply this module. Leave null to use the AWS-managed key."
+}
+
+variable "claim_check_buckets" {
+  type        = list(string)
+  default     = []
+  description = "Exact names of Artie claim check buckets (artie-cc-<data plane ID>-<region>). Artie gives the name when it turns on claim check."
+
+  validation {
+    condition     = alltrue([for b in var.claim_check_buckets : startswith(b, "artie-cc-")])
+    error_message = "Each claim check bucket name must start with artie-cc-."
+  }
+}
+
+variable "enable_privatelink" {
+  type        = bool
+  default     = false
+  description = "Let Artie create and delete PrivateLink endpoints in the subnets and security group of this cluster."
+}
+
+variable "enable_redshift_staging" {
+  type        = bool
+  default     = false
+  description = "Create the S3 bucket and the role that Artie needs to load data into Redshift. Also set redshift_staging_id."
+}
+
+variable "redshift_staging_id" {
+  type        = string
+  default     = ""
+  nullable    = false
+  description = "Random ID from Artie. AWS gives Artie the Redshift staging role only with this ID (an AWS external ID). It must be different from external_id."
+}
+
+variable "image_repositories" {
+  type        = list(string)
+  default     = []
+  description = "Names of ECR repositories in this account and region that the nodes may pull images from. Use this if you mirror Artie's images."
+
+  validation {
+    condition     = alltrue([for r in var.image_repositories : can(regex("^[a-z0-9][a-z0-9._/-]*$", r))])
+    error_message = "Each item must be a repository name without wildcards, for example artie/reader."
+  }
+}
