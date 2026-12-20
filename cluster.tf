@@ -123,8 +123,9 @@ resource "aws_efs_file_system" "artie" {
 }
 
 data "aws_subnet" "private" {
-  for_each = toset(var.subnet_ids)
-  id       = each.value
+  # Not for_each: the subnet IDs are unknown when the same run creates the subnets.
+  count = length(var.subnet_ids)
+  id    = var.subnet_ids[count.index]
 }
 
 resource "aws_efs_mount_target" "artie" {
