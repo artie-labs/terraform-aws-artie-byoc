@@ -32,12 +32,12 @@ override_data {
 }
 
 override_data {
-  target = data.aws_subnet.private["subnet-a"]
+  target = data.aws_subnet.private[0]
   values = { availability_zone = "us-east-1a" }
 }
 
 override_data {
-  target = data.aws_subnet.private["subnet-b"]
+  target = data.aws_subnet.private[1]
   values = { availability_zone = "us-east-1b" }
 }
 
@@ -535,7 +535,7 @@ run "refuses_two_subnets_in_one_zone" {
   command = plan
 
   override_data {
-    target = data.aws_subnet.private["subnet-b"]
+    target = data.aws_subnet.private[1]
     values = { availability_zone = "us-east-1a" }
   }
 
