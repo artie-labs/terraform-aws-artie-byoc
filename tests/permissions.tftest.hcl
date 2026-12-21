@@ -418,6 +418,29 @@ run "privatelink_adds_only_endpoints_in_this_network" {
     condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["ec2:CreateAction"] == "CreateVpcEndpoint" if contains(flatten([s.Action]), "ec2:CreateTags")])
     error_message = "Artie must tag an endpoint only when it creates it."
   }
+
+  assert {
+    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["aws:ResourceTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")])
+    error_message = "Artie must delete only endpoints of this cluster's VPC, so two clusters in one account cannot delete each other's endpoints."
+  }
+
+  assert {
+    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["aws:RequestTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:CreateVpcEndpoint") && contains(flatten([s.Resource]), "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*")])
+    error_message = "Each new endpoint must carry the VPC tag that the delete statement checks."
+  }
+}
+
+run "image_prefix_allows_only_repositories_under_it" {
+  command = apply
+
+  variables {
+    image_repositories = ["artie/*", "mirror/reader"]
+  }
+
+  assert {
+    condition     = toset(flatten([for s in jsondecode(aws_iam_policy.boundary.policy).Statement : s.NotResource if s.Sid == "NoImagesFromThisAccount"])) == toset(["arn:aws:ecr:us-east-1:111122223333:repository/artie/*", "arn:aws:ecr:us-east-1:111122223333:repository/mirror/reader"])
+    error_message = "The nodes must pull only from the named repositories and the repositories under a prefix."
+  }
 }
 
 run "redshift_role_reaches_only_its_bucket" {
@@ -514,7 +537,17 @@ run "refuses_a_wildcard_image_repository" {
   command = plan
 
   variables {
-    image_repositories = ["artie/*"]
+    image_repositories = ["*"]
+  }
+
+  expect_failures = [var.image_repositories]
+}
+
+run "refuses_a_wildcard_inside_an_image_repository_name" {
+  command = plan
+
+  variables {
+    image_repositories = ["artie/rea*"]
   }
 
   expect_failures = [var.image_repositories]

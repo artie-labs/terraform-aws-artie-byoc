@@ -76,7 +76,7 @@ Keep the Terraform state. You need it for updates and to delete the resources.
 Artie cannot make these changes for you:
 
 - **VPC peering, Transit Gateway and VPN:** create the connection, the routes and the security group rules yourself.
-- **PrivateLink:** set `enable_privatelink` to `true`. Artie then creates and deletes the endpoints. It can use only the subnets and the security group of this cluster, and it can delete only endpoints that it created.
+- **PrivateLink:** set `enable_privatelink` to `true`. Artie then creates and deletes the endpoints. It can use only the private subnets in `subnet_ids` and the cluster security group, or AWS refuses the endpoint. Each endpoint has the tag `ArtieVpcId` with the ID of this VPC. Artie can delete only endpoints that have this tag and the tag `ManagedBy = artie-dashboard`, so two Artie clusters in one account cannot delete each other's endpoints.
 - **VPC Lattice:** this module does not support it. Speak to Artie first.
 
 Artie runs Kafka in the cluster with Strimzi. This module does not support Amazon MSK.
@@ -103,7 +103,7 @@ Artie runs Kafka in the cluster with Strimzi. This module does not support Amazo
 | `enable_privatelink` | `false` | Set to `true` to let Artie create PrivateLink endpoints to your databases |
 | `enable_redshift_staging` | `false` | Set to `true` if you use Redshift as a destination |
 | `redshift_staging_id` | From Artie | The ID that Artie uses to get the Redshift role. It must be different from `external_id`. |
-| `image_repositories` | `[]` | Names of ECR repositories in the same account and region that the servers can pull images from. Use it only if you keep copies of Artie's images. |
+| `image_repositories` | `[]` | Names of ECR repositories in the same account and region that the servers can pull images from. To allow all repositories under a prefix, end the name with `/*`, for example `artie/*`. Use it only if you keep copies of Artie's images. |
 | `ebs_kms_key_arn` | None | Your KMS key for disks. The key must exist before you apply. Its key policy must let IAM policies in your account give access to the key. |
 
 ## Updates
