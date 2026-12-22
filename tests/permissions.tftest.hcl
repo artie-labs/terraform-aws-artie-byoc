@@ -420,8 +420,8 @@ run "privatelink_adds_only_endpoints_in_this_network" {
   }
 
   assert {
-    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["aws:ResourceTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")])
-    error_message = "Artie must delete only endpoints of this cluster's VPC, so a cluster in another VPC cannot delete them."
+    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEqualsIfExists["aws:ResourceTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")])
+    error_message = "Artie must not delete endpoints tagged for another VPC. Endpoints from 1.0.0 have no tag and must stay deletable."
   }
 
   assert {
