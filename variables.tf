@@ -93,10 +93,10 @@ variable "redshift_staging_id" {
 variable "image_repositories" {
   type        = list(string)
   default     = []
-  description = "Names of ECR repositories in this account and region that the nodes may pull images from. Use this if you mirror Artie's images."
+  description = "Names of ECR repositories in this account and region that the nodes may pull images from. Use this if you mirror Artie's images. End a name with /* to allow every repository under it, for example artie/*."
 
   validation {
-    condition     = alltrue([for r in var.image_repositories : can(regex("^[a-z0-9][a-z0-9._/-]*$", r))])
-    error_message = "Each item must be a repository name without wildcards, for example artie/reader."
+    condition     = alltrue([for r in var.image_repositories : can(regex("^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*(/\\*)?$", r))])
+    error_message = "Each item must be a repository name, for example artie/reader, or a prefix that ends with /*, for example artie/*."
   }
 }
