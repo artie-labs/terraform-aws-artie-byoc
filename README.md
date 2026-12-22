@@ -122,6 +122,8 @@ Do not change the Kubernetes version here. Artie upgrades the cluster, and this 
 
 ## Delete
 
+**Run `terraform destroy` only after Artie confirms that its teardown is done.** An early destroy removes Artie's access to the cluster, even if the destroy fails. Then Artie cannot delete its resources. If you ran it too early and it failed, run `terraform apply` to give Artie its access again.
+
 Do the steps in this order. If a step stops before its end, do it again. This is safe.
 
 1. Tell Artie. Artie stops the pipelines. Then Artie deletes its PrivateLink endpoints, Kafka, the load balancers and the Karpenter servers.
@@ -133,7 +135,7 @@ Do the steps in this order. If a step stops before its end, do it again. This is
 
 3. Set `force_destroy_state_bucket` to `true`. If the same Terraform creates your KMS key, also set `use_ebs_kms_key` to `true`. Then run `terraform apply`. The settings have no effect on a destroy until you apply them.
 4. Tell Artie. Artie deletes the nodegroup, the add-ons and the empty buckets.
-5. When Artie tells you that its resources are gone, run `terraform destroy`. This also deletes the files in the state bucket and in the Redshift staging bucket. Do not run it before, because Artie needs the state bucket to delete its resources.
+5. When Artie confirms that its teardown is done, run `terraform destroy`. This also deletes the files in the state bucket and in the Redshift staging bucket.
 6. Delete your network last, because this module tags your subnets. If the same Terraform creates your network, step 5 deletes it in the correct order.
 7. Delete the CloudWatch log group `/aws/eks/CLUSTER_NAME/cluster`. EKS creates it, so Terraform does not delete it.
 

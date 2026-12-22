@@ -5,7 +5,7 @@
 - `use_ebs_kms_key`: set it to `true` if the same Terraform creates your KMS key. Before, the first apply failed with "Invalid count argument". A second `terraform destroy` failed in the same way after the first one deleted the key.
 - `force_destroy_state_bucket`: set it to `true` before you delete the module. Then `terraform destroy` also deletes the files in the state bucket. The default is `false`.
 - `terraform destroy` now deletes the files in the Redshift staging bucket. If you use this bucket, the plan shows one change to it.
-- `terraform destroy` now deletes the cluster before the state bucket.
+- `terraform destroy` now deletes the cluster before the state bucket. Run it only after Artie confirms that its teardown is done.
 - The steps to delete the module have a new order. See "Delete" in the README.
 
 ## 1.1.0
