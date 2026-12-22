@@ -76,7 +76,7 @@ Keep the Terraform state. You need it for updates and to delete the resources.
 Artie cannot make these changes for you:
 
 - **VPC peering, Transit Gateway and VPN:** create the connection, the routes and the security group rules yourself.
-- **PrivateLink:** set `enable_privatelink` to `true`. Artie then creates and deletes the endpoints. It can use only the private subnets in `subnet_ids` and the cluster security group, or AWS refuses the endpoint. Each endpoint has the tag `ArtieVpcId` with the ID of this VPC. Artie can delete only endpoints that have this tag and the tag `ManagedBy = artie-dashboard`, so two Artie clusters in one account cannot delete each other's endpoints.
+- **PrivateLink:** set `enable_privatelink` to `true`. Artie then creates and deletes the endpoints. It can use only the private subnets in `subnet_ids` and the cluster security group, or AWS refuses the endpoint. Each endpoint has the tag `ArtieVpcId` with the ID of this VPC. Artie can delete only endpoints that have this tag and the tag `ManagedBy = artie-dashboard`, so an Artie cluster in another VPC of this account cannot delete them.
 - **VPC Lattice:** this module does not support it. Speak to Artie first.
 
 Artie runs Kafka in the cluster with Strimzi. This module does not support Amazon MSK.
