@@ -485,6 +485,41 @@ run "disk_key_grants_are_only_for_aws_services" {
   }
 }
 
+run "destroy_keeps_a_full_state_bucket_by_default" {
+  command = apply
+
+  assert {
+    condition     = aws_s3_bucket.state.force_destroy == false
+    error_message = "A destroy must not delete Artie's state unless the customer asks for it."
+  }
+}
+
+run "customer_can_let_destroy_empty_the_buckets" {
+  command = apply
+
+  variables {
+    enable_redshift_staging    = true
+    force_destroy_state_bucket = true
+    redshift_staging_id        = "fedcba9876543210"
+  }
+
+  assert {
+    condition     = aws_s3_bucket.state.force_destroy && aws_s3_bucket.redshift_staging[0].force_destroy
+    error_message = "A destroy must delete the files in the state and Redshift staging buckets."
+  }
+}
+
+run "refuses_a_key_that_is_turned_off" {
+  command = plan
+
+  variables {
+    ebs_kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/disks"
+    use_ebs_kms_key = false
+  }
+
+  expect_failures = [aws_iam_policy.boundary]
+}
+
 run "boundary_fits_the_aws_size_limit_with_two_image_repositories" {
   command = apply
 

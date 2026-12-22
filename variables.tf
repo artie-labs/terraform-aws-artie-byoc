@@ -57,7 +57,20 @@ variable "artie_can_create_nodegroups" {
 variable "ebs_kms_key_arn" {
   type        = string
   default     = null
-  description = "Customer-managed KMS key for node and pod disks. It must exist before you apply this module. Leave null to use the AWS-managed key."
+  description = "Customer-managed KMS key for node and pod disks. Leave null to use the AWS-managed key. If the same Terraform creates the key, also set use_ebs_kms_key to true."
+}
+
+variable "use_ebs_kms_key" {
+  type        = bool
+  default     = null
+  description = "Set to true if the same Terraform creates the key in ebs_kms_key_arn. Without it, the first apply fails, and so does a second destroy after the key is gone. Leave null if the key already exists."
+}
+
+variable "force_destroy_state_bucket" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Run terraform destroy only after Artie confirms that its teardown is done: an early destroy removes Artie's access, even if it fails. Set this to true and apply before that destroy, so that it also deletes the state bucket with everything in it."
 }
 
 variable "claim_check_buckets" {

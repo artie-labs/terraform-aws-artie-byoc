@@ -1,7 +1,8 @@
 # Artie's Terraform state. The customer owns the bucket.
 
 resource "aws_s3_bucket" "state" {
-  bucket = "artie-tf-state-${var.cluster_name}"
+  bucket        = "artie-tf-state-${var.cluster_name}"
+  force_destroy = var.force_destroy_state_bucket
 }
 
 resource "aws_s3_bucket_versioning" "state" {

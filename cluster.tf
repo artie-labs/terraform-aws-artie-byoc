@@ -46,7 +46,8 @@ resource "aws_eks_cluster" "cluster" {
     ignore_changes = [version]
   }
 
-  depends_on = [aws_iam_role_policy_attachment.service]
+  # The state bucket outlives the cluster on a destroy. Artie's access does not, so Artie must tear down first.
+  depends_on = [aws_iam_role_policy_attachment.service, aws_s3_bucket.state]
 }
 
 # Lets pods in this cluster use their IAM roles.

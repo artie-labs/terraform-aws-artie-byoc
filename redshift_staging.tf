@@ -9,6 +9,8 @@ resource "aws_s3_bucket" "redshift_staging" {
   count = var.enable_redshift_staging ? 1 : 0
 
   bucket = local.redshift_staging_bucket
+  # Only temporary files, which the rule below deletes after 7 days.
+  force_destroy = true
 }
 
 resource "aws_s3_bucket_public_access_block" "redshift_staging" {

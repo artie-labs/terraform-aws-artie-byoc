@@ -182,8 +182,14 @@ resource "aws_iam_role_policy" "kafka_tiered_storage" {
   policy = data.aws_iam_policy_document.kafka_tiered_storage.json
 }
 
+locals {
+  # Known at plan time when the caller sets use_ebs_kms_key, so the count below also works when the key's ARN is not
+  # known: the key is new, or an earlier destroy already deleted it.
+  use_ebs_kms_key = var.use_ebs_kms_key != null ? var.use_ebs_kms_key : var.ebs_kms_key_arn != null
+}
+
 resource "aws_iam_role_policy" "ebs_kms" {
-  for_each = var.ebs_kms_key_arn == null ? toset([]) : toset(["karpenter-controller", "ebs-csi-driver"])
+  for_each = local.use_ebs_kms_key ? toset(["karpenter-controller", "ebs-csi-driver"]) : toset([])
 
   name   = "ebs-kms"
   role   = aws_iam_role.pod[each.value].id
@@ -191,7 +197,7 @@ resource "aws_iam_role_policy" "ebs_kms" {
 }
 
 data "aws_iam_policy_document" "ebs_kms" {
-  count = var.ebs_kms_key_arn == null ? 0 : 1
+  count = local.use_ebs_kms_key ? 1 : 0
 
   statement {
     sid       = "DisksOnOneKey"

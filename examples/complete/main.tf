@@ -24,7 +24,7 @@ provider "aws" {
 
 module "artie" {
   source  = "artie-labs/artie-byoc/aws"
-  version = "1.1.0"
+  version = "1.2.0"
 
   # You fill in these.
   cluster_name             = "CLUSTER_NAME" # for example artie-yourcompany; it must be unique across AWS
@@ -58,6 +58,7 @@ module "artie" {
 
   # Optional: your own KMS key for disks.
   # ebs_kms_key_arn = "arn:aws:kms:..."
+  # use_ebs_kms_key = true # only if this Terraform also creates the key
 }
 
 output "send_to_artie" {
