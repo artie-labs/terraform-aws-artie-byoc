@@ -4,6 +4,13 @@
 resource "aws_iam_policy" "boundary" {
   name   = "${var.cluster_name}-boundary"
   policy = data.aws_iam_policy_document.boundary.json
+
+  lifecycle {
+    precondition {
+      condition     = var.use_ebs_kms_key != false || var.ebs_kms_key_arn == null
+      error_message = "ebs_kms_key_arn is set, but use_ebs_kms_key is false, so the key would not be used."
+    }
+  }
 }
 
 data "aws_iam_policy_document" "boundary" {
@@ -70,7 +77,7 @@ data "aws_iam_policy_document" "boundary" {
   }
 
   dynamic "statement" {
-    for_each = var.ebs_kms_key_arn == null ? [] : [var.ebs_kms_key_arn]
+    for_each = local.use_ebs_kms_key ? [var.ebs_kms_key_arn] : []
 
     content {
       sid       = "OneKey"
