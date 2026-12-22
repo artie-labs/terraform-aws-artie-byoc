@@ -104,7 +104,9 @@ Artie runs Kafka in the cluster with Strimzi. This module does not support Amazo
 | `enable_redshift_staging` | `false` | Set to `true` if you use Redshift as a destination |
 | `redshift_staging_id` | From Artie | The ID that Artie uses to get the Redshift role. It must be different from `external_id`. |
 | `image_repositories` | `[]` | Names of ECR repositories in the same account and region that the servers can pull images from. To allow all repositories under a prefix, end the name with `/*`, for example `artie/*`. Use it only if you keep copies of Artie's images. |
-| `ebs_kms_key_arn` | None | Your KMS key for disks. The key must exist before you apply. Its key policy must let IAM policies in your account give access to the key. |
+| `ebs_kms_key_arn` | None | Your KMS key for disks. Its key policy must let IAM policies in your account give access to the key. |
+| `use_ebs_kms_key` | None | Set to `true` if the same Terraform creates the key in `ebs_kms_key_arn`. Do not set it if the key already exists. |
+| `force_destroy_state_bucket` | `false` | Set to `true` only to delete the module. See "Delete". |
 
 ## Updates
 
@@ -120,13 +122,22 @@ Do not change the Kubernetes version here. Artie upgrades the cluster, and this 
 
 ## Delete
 
-1. Tell Artie first. If you use PrivateLink, Artie deletes its endpoints. Then Artie deletes the nodegroup and the add-ons.
-2. Empty the Kafka bucket and each claim check bucket, because Artie cannot delete objects in them. Then tell Artie, and Artie deletes those buckets.
-3. If you use Redshift, empty the Redshift staging bucket.
-4. Empty the state bucket, and delete its old versions too.
-5. Run `terraform destroy`.
-6. Delete your network last, because this module tags your subnets.
-7. Delete the CloudWatch log group `/aws/eks/<cluster_name>/cluster`. EKS creates it, so Terraform does not delete it.
+Do the steps in this order. If a step stops before its end, do it again. This is safe.
+
+1. Tell Artie. Artie stops the pipelines. Then Artie deletes its PrivateLink endpoints, Kafka, the load balancers and the Karpenter servers.
+2. When Artie tells you that Kafka is gone, empty the Kafka bucket and each claim check bucket. Artie cannot delete objects in them. Keep the empty buckets.
+
+   ```
+   aws s3 rm --recursive s3://artie-kts-CLUSTER_NAME-REGION
+   ```
+
+3. Set `force_destroy_state_bucket` to `true`. If the same Terraform creates your KMS key, also set `use_ebs_kms_key` to `true`. Then run `terraform apply`. The settings have no effect on a destroy until you apply them.
+4. Tell Artie. Artie deletes the nodegroup, the add-ons and the empty buckets.
+5. When Artie tells you that its resources are gone, run `terraform destroy`. This also deletes the files in the state bucket and in the Redshift staging bucket. Do not run it before, because Artie needs the state bucket to delete its resources.
+6. Delete your network last, because this module tags your subnets. If the same Terraform creates your network, step 5 deletes it in the correct order.
+7. Delete the CloudWatch log group `/aws/eks/CLUSTER_NAME/cluster`. EKS creates it, so Terraform does not delete it.
+
+If you use version 1.1.0 or earlier, update the module before step 3.
 
 ## Tests
 

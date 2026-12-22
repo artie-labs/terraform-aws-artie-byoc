@@ -58,6 +58,7 @@ module "artie" {
 
   # Optional: your own KMS key for disks.
   # ebs_kms_key_arn = "arn:aws:kms:..."
+  # use_ebs_kms_key = true # only if this Terraform also creates the key
 }
 
 output "send_to_artie" {
