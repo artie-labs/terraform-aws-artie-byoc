@@ -35,4 +35,9 @@ run "plans_with_a_key_that_does_not_exist_yet" {
   module {
     source = "./tests/new_key"
   }
+
+  # A run with its own module gets the fake provider above only when it is passed explicitly.
+  providers = {
+    aws = aws
+  }
 }
