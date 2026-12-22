@@ -24,7 +24,7 @@ provider "aws" {
 
 module "artie" {
   source  = "artie-labs/artie-byoc/aws"
-  version = "1.0.0"
+  version = "1.1.0"
 
   # You fill in these.
   cluster_name             = "CLUSTER_NAME" # for example artie-yourcompany; it must be unique across AWS
