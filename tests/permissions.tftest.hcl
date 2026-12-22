@@ -420,12 +420,12 @@ run "privatelink_adds_only_endpoints_in_this_network" {
   }
 
   assert {
-    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEqualsIfExists["aws:ResourceTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")])
+    condition     = length([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")]) > 0 && alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEqualsIfExists["aws:ResourceTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:DeleteVpcEndpoints")])
     error_message = "Artie must not delete endpoints tagged for another VPC. Endpoints from 1.0.0 have no tag and must stay deletable."
   }
 
   assert {
-    condition     = alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["aws:RequestTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:CreateVpcEndpoint") && contains(flatten([s.Resource]), "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*")])
+    condition     = length([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s if contains(flatten([s.Action]), "ec2:CreateVpcEndpoint") && contains(flatten([s.Resource]), "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*")]) > 0 && alltrue([for s in jsondecode(aws_iam_role_policy.privatelink[0].policy).Statement : s.Condition.StringEquals["aws:RequestTag/ArtieVpcId"] == "vpc-1" if contains(flatten([s.Action]), "ec2:CreateVpcEndpoint") && contains(flatten([s.Resource]), "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*")])
     error_message = "Each new endpoint must carry the VPC tag that the delete statement checks."
   }
 }
