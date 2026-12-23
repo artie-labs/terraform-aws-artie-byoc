@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- The README now lists the default IAM policies and shows which permissions each optional setting changes. This release does not change resources or permissions.
+
 ## 1.2.0
 
 - `use_ebs_kms_key`: set it to `true` if the same Terraform creates your KMS key. Before, the first apply failed with "Invalid count argument". A second `terraform destroy` failed in the same way after the first one deleted the key.
