@@ -2,6 +2,8 @@
 
 This Terraform module creates the resources that [Artie](https://www.artie.com) needs in your AWS account. You apply it. Artie does not get permission to create or change IAM roles.
 
+For a security review, see the [IAM policy reference](#iam-policy-reference) below.
+
 ## What it creates
 
 - An EKS cluster and its IAM OIDC provider, which lets pods use their IAM roles
@@ -151,3 +153,1271 @@ terraform test
 ```
 
 The tests show what each policy says. They do not show how AWS applies it.
+
+## IAM policy reference
+
+These examples use a fictitious cluster (`artie-acme`) in `us-east-1`. Account IDs, external IDs, network IDs and resource names are examples. Check your own Terraform plan for the values that apply to you.
+
+Start with the default policies. Each optional section shows how one setting changes those policies. If `create_nodegroup_service_linked_role = false`, Terraform skips creation of the EKS service-linked role.
+
+<!-- BEGIN GENERATED IAM -->
+
+<details>
+<summary>Role assignments, AWS-managed policies and EKS access</summary>
+
+The deploy role has cluster administrator access. The permissions boundary limits the node and pod roles. AWS maintains the policies listed by ARN.
+
+#### Role and cluster configuration
+
+```json
+{
+  "AWS-managed policies": {
+    "artie-acme-cluster": [
+      "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+    ],
+    "artie-acme-ebs-csi-driver": [
+      "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+    ],
+    "artie-acme-efs-csi-driver": [
+      "arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"
+    ],
+    "artie-acme-karpenter-node": [
+      "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+      "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+      "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+    ],
+    "artie-acme-node": [
+      "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+      "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+      "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+    ]
+  },
+  "Permissions boundaries": {
+    "artie-acme-ebs-csi-driver": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-efs-csi-driver": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-karpenter-controller": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-karpenter-node": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-node": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-us-east-1-kts": "arn:aws:iam::111122223333:policy/artie-acme-boundary"
+  },
+  "aws_eks_access_entry.artie": {
+    "cluster_name": "artie-acme",
+    "kubernetes_groups": [],
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-artie-deploy"
+  },
+  "aws_eks_access_entry.karpenter_node": {
+    "cluster_name": "artie-acme",
+    "kubernetes_groups": [],
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-karpenter-node",
+    "type": "EC2_LINUX"
+  },
+  "aws_eks_access_policy_association.artie": {
+    "access_scope": [
+      {
+        "namespaces": null,
+        "type": "cluster"
+      }
+    ],
+    "policy_arn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-artie-deploy"
+  },
+  "aws_iam_instance_profile.karpenter_node": {
+    "name": "artie-acme-karpenter-node",
+    "role": "artie-acme-karpenter-node"
+  },
+  "aws_iam_openid_connect_provider.cluster": {
+    "client_id_list": [
+      "sts.amazonaws.com"
+    ],
+    "url": "https://oidc.example/id/X"
+  },
+  "aws_iam_service_linked_role.nodegroup[0]": {
+    "aws_service_name": "eks-nodegroup.amazonaws.com"
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Trust policies</summary>
+
+#### artie-acme-artie-deploy · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "sts:ExternalId": "0123456789abcdef"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::444455556666:user/artie"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-ebs-csi-driver · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.example/id/X:aud": "sts.amazonaws.com",
+          "oidc.example/id/X:sub": "system:serviceaccount:kube-system:ebs-csi-controller-sa"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::111122223333:oidc-provider/oidc.example/id/X"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-efs-csi-driver · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.example/id/X:aud": "sts.amazonaws.com",
+          "oidc.example/id/X:sub": "system:serviceaccount:kube-system:efs-csi-controller-sa"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::111122223333:oidc-provider/oidc.example/id/X"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-us-east-1-kts · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.example/id/X:aud": "sts.amazonaws.com",
+          "oidc.example/id/X:sub": "system:serviceaccount:kafka:artie-kafka-kafka"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::111122223333:oidc-provider/oidc.example/id/X"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-karpenter-controller · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.example/id/X:aud": "sts.amazonaws.com",
+          "oidc.example/id/X:sub": "system:serviceaccount:karpenter:karpenter"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::111122223333:oidc-provider/oidc.example/id/X"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-cluster · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "eks.amazonaws.com"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-karpenter-node · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "ec2.amazonaws.com"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-node · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "ec2.amazonaws.com"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Inline policies</summary>
+
+#### artie-acme-artie-deploy · artie-deploy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "logs:DescribeLogGroups",
+        "elasticloadbalancing:Describe*",
+        "eks:ListClusters",
+        "eks:DescribeClusterVersions",
+        "eks:DescribeAddonVersions",
+        "eks:DescribeAddonConfiguration",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeVolumesModifications",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeInstances"
+      ],
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "ReadsWithNoResourceScope"
+    },
+    {
+      "Action": [
+        "eks:UpdateClusterVersion",
+        "eks:TagResource",
+        "eks:List*",
+        "eks:DescribeUpdate",
+        "eks:DescribeInsight",
+        "eks:DescribeCluster",
+        "eks:CreateAddon"
+      ],
+      "Effect": "Allow",
+      "Resource": "arn:aws:eks:us-east-1:111122223333:cluster/artie-acme",
+      "Sid": "Cluster"
+    },
+    {
+      "Action": [
+        "eks:UpdateNodegroupVersion",
+        "eks:UpdateNodegroupConfig",
+        "eks:UpdateAddon",
+        "eks:UntagResource",
+        "eks:TagResource",
+        "eks:ListUpdates",
+        "eks:ListTagsForResource",
+        "eks:DescribeUpdate",
+        "eks:DescribeNodegroup",
+        "eks:DescribeAddon",
+        "eks:DeleteAddon"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:eks:us-east-1:111122223333:nodegroup/artie-acme/*/*",
+        "arn:aws:eks:us-east-1:111122223333:addon/artie-acme/*/*"
+      ],
+      "Sid": "InsideTheCluster"
+    },
+    {
+      "Action": [
+        "eks:DeleteNodegroup",
+        "eks:CreateNodegroup"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:eks:us-east-1:111122223333:nodegroup/artie-acme/*/*",
+        "arn:aws:eks:us-east-1:111122223333:cluster/artie-acme"
+      ],
+      "Sid": "Nodegroups"
+    },
+    {
+      "Action": "iam:PassRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "eks.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:iam::111122223333:role/artie-acme-node",
+      "Sid": "PassNodeRoleToEks"
+    },
+    {
+      "Action": [
+        "iam:ListAttachedRolePolicies",
+        "iam:GetRole"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:iam::111122223333:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup",
+        "arn:aws:iam::111122223333:role/artie-acme-node",
+        "arn:aws:iam::111122223333:role/artie-acme-efs-csi-driver",
+        "arn:aws:iam::111122223333:role/artie-acme-ebs-csi-driver",
+        "arn:aws:iam::111122223333:role/artie-acme-cluster"
+      ],
+      "Sid": "ReadRoles"
+    },
+    {
+      "Action": "iam:PassRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "eks.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:iam::111122223333:role/artie-acme-efs-csi-driver",
+        "arn:aws:iam::111122223333:role/artie-acme-ebs-csi-driver"
+      ],
+      "Sid": "PassDriverRolesToEks"
+    },
+    {
+      "Action": "s3:ListBucket",
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-tf-state-artie-acme",
+      "Sid": "StateBucket"
+    },
+    {
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject"
+      ],
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-tf-state-artie-acme/*",
+      "Sid": "StateObjects"
+    },
+    {
+      "Action": [
+        "s3:UntagResource",
+        "s3:TagResource",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketVersioning",
+        "s3:PutBucketTagging",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:ListTagsForResource",
+        "s3:ListBucket*",
+        "s3:GetBucket*",
+        "s3:Get*Configuration",
+        "s3:DeleteBucket",
+        "s3:CreateBucket"
+      ],
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-kts-artie-acme-us-east-1",
+      "Sid": "ArtieBuckets"
+    },
+    {
+      "Action": [
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents",
+        "logs:DescribeLogStreams"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:logs:us-east-1:111122223333:log-group:/aws/eks/artie-acme/cluster:*",
+        "arn:aws:logs:us-east-1:111122223333:log-group:/aws/eks/artie-acme/cluster"
+      ],
+      "Sid": "ClusterLogs"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-efs-csi-driver · efs-cluster-tag
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "elasticfilesystem:CreateAccessPoint",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "efs.csi.aws.com/cluster",
+            "eks:eks-cluster-name"
+          ]
+        },
+        "StringEquals": {
+          "aws:RequestTag/eks:eks-cluster-name": "artie-acme"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:elasticfilesystem:us-east-1:111122223333:file-system/fs-1",
+      "Sid": "CreateWithClusterTag"
+    },
+    {
+      "Action": "elasticfilesystem:TagResource",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "efs.csi.aws.com/cluster",
+            "eks:eks-cluster-name"
+          ]
+        },
+        "StringEquals": {
+          "aws:RequestTag/eks:eks-cluster-name": "artie-acme",
+          "elasticfilesystem:CreateAction": "CreateAccessPoint"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "TagOnlyAtCreation"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-us-east-1-kts · kafka-tiered-storage
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceAccount": "111122223333"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-kts-artie-acme-us-east-1/artie-acme/*"
+    },
+    {
+      "Action": "s3:ListBucket",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceAccount": "111122223333"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-kts-artie-acme-us-east-1"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-karpenter-controller · karpenter-controller
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "ec2:RunInstances",
+        "ec2:CreateFleet"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:ec2:us-east-1::snapshot/*",
+        "arn:aws:ec2:us-east-1::image/*",
+        "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-b",
+        "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-a",
+        "arn:aws:ec2:us-east-1:111122223333:security-group/sg-cluster"
+      ],
+      "Sid": "LaunchInputs"
+    },
+    {
+      "Action": [
+        "ec2:RunInstances",
+        "ec2:CreateFleet"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/kubernetes.io/cluster/artie-acme": "owned"
+        },
+        "StringLike": {
+          "aws:ResourceTag/karpenter.sh/nodepool": "*"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:launch-template/*",
+      "Sid": "LaunchFromOwnTemplates"
+    },
+    {
+      "Action": [
+        "ec2:RunInstances",
+        "ec2:CreateLaunchTemplate",
+        "ec2:CreateFleet"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/kubernetes.io/cluster/artie-acme": "owned"
+        },
+        "StringLike": {
+          "aws:RequestTag/karpenter.sh/nodepool": "*"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:111122223333:volume/*",
+        "arn:aws:ec2:us-east-1:111122223333:spot-instances-request/*",
+        "arn:aws:ec2:us-east-1:111122223333:network-interface/*",
+        "arn:aws:ec2:us-east-1:111122223333:launch-template/*",
+        "arn:aws:ec2:us-east-1:111122223333:instance/*",
+        "arn:aws:ec2:us-east-1:111122223333:fleet/*"
+      ],
+      "Sid": "CreateTagged"
+    },
+    {
+      "Action": "ec2:CreateTags",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/kubernetes.io/cluster/artie-acme": "owned",
+          "ec2:CreateAction": [
+            "RunInstances",
+            "CreateFleet",
+            "CreateLaunchTemplate"
+          ]
+        }
+      },
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:111122223333:volume/*",
+        "arn:aws:ec2:us-east-1:111122223333:spot-instances-request/*",
+        "arn:aws:ec2:us-east-1:111122223333:network-interface/*",
+        "arn:aws:ec2:us-east-1:111122223333:launch-template/*",
+        "arn:aws:ec2:us-east-1:111122223333:instance/*",
+        "arn:aws:ec2:us-east-1:111122223333:fleet/*"
+      ],
+      "Sid": "TagOnlyAtCreation"
+    },
+    {
+      "Action": "ec2:CreateTags",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "eks:eks-cluster-name",
+            "karpenter.sh/nodeclaim",
+            "Name"
+          ]
+        },
+        "StringEquals": {
+          "aws:ResourceTag/kubernetes.io/cluster/artie-acme": "owned"
+        },
+        "StringLike": {
+          "aws:ResourceTag/karpenter.sh/nodepool": "*"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:instance/*",
+      "Sid": "NameOwnNodes"
+    },
+    {
+      "Action": [
+        "ec2:TerminateInstances",
+        "ec2:RebootInstances",
+        "ec2:DeleteLaunchTemplate"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/kubernetes.io/cluster/artie-acme": "owned"
+        },
+        "StringLike": {
+          "aws:ResourceTag/karpenter.sh/nodepool": "*"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:111122223333:launch-template/*",
+        "arn:aws:ec2:us-east-1:111122223333:instance/*"
+      ],
+      "Sid": "DeleteOrRebootOwn"
+    },
+    {
+      "Action": [
+        "pricing:GetProducts",
+        "iam:ListInstanceProfiles",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSpotPriceHistory",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribePlacementGroups",
+        "ec2:DescribeLaunchTemplates",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceTypes",
+        "ec2:DescribeInstanceTypeOfferings",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeImages",
+        "ec2:DescribeCapacityReservations",
+        "ec2:DescribeAvailabilityZones"
+      ],
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "Reads"
+    },
+    {
+      "Action": "ssm:GetParameter",
+      "Effect": "Allow",
+      "Resource": "arn:aws:ssm:us-east-1::parameter/aws/service/*",
+      "Sid": "ReadPublicAmiIds"
+    },
+    {
+      "Action": "iam:PassRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "ec2.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:iam::111122223333:role/artie-acme-karpenter-node",
+      "Sid": "PassNodeRole"
+    },
+    {
+      "Action": "iam:GetInstanceProfile",
+      "Effect": "Allow",
+      "Resource": "arn:aws:iam::111122223333:instance-profile/*",
+      "Sid": "ReadInstanceProfiles"
+    },
+    {
+      "Action": "eks:DescribeCluster",
+      "Effect": "Allow",
+      "Resource": "arn:aws:eks:us-east-1:111122223333:cluster/artie-acme",
+      "Sid": "ReadCluster"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Permissions boundary</summary>
+
+#### artie-acme-boundary · permissions boundary
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "pricing:GetProducts",
+        "iam:ListInstanceProfiles",
+        "iam:GetInstanceProfile",
+        "elasticfilesystem:TagResource",
+        "elasticfilesystem:Describe*",
+        "elasticfilesystem:DeleteAccessPoint",
+        "eks:DescribeCluster",
+        "ecr:Get*",
+        "ecr:BatchGetImage",
+        "ecr:BatchCheckLayerAvailability",
+        "ec2:UnassignPrivateIpAddresses",
+        "ec2:TerminateInstances",
+        "ec2:RunInstances",
+        "ec2:RebootInstances",
+        "ec2:ModifyVolume",
+        "ec2:ModifyNetworkInterfaceAttribute",
+        "ec2:DetachVolume",
+        "ec2:DetachNetworkInterface",
+        "ec2:Describe*",
+        "ec2:DeleteVolume",
+        "ec2:DeleteNetworkInterface",
+        "ec2:DeleteLaunchTemplate",
+        "ec2:CreateVolume",
+        "ec2:CreateTags",
+        "ec2:CreateNetworkInterface",
+        "ec2:CreateLaunchTemplate",
+        "ec2:CreateFleet",
+        "ec2:AttachVolume",
+        "ec2:AttachNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:AssignIpv6Addresses"
+      ],
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "ActionsInUse"
+    },
+    {
+      "Action": "elasticfilesystem:CreateAccessPoint",
+      "Effect": "Allow",
+      "Resource": "arn:aws:elasticfilesystem:us-east-1:111122223333:file-system/fs-1",
+      "Sid": "AccessPointsOnlyOnThisFileSystem"
+    },
+    {
+      "Action": "ssm:GetParameter",
+      "Effect": "Allow",
+      "Resource": "arn:aws:ssm:us-east-1::parameter/aws/service/*",
+      "Sid": "ReadPublicAmiIds"
+    },
+    {
+      "Action": [
+        "s3:PutObject",
+        "s3:ListBucket",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:s3:::artie-kts-artie-acme-us-east-1/*",
+        "arn:aws:s3:::artie-kts-artie-acme-us-east-1"
+      ],
+      "Sid": "ArtieBuckets"
+    },
+    {
+      "Action": "iam:PassRole",
+      "Effect": "Allow",
+      "Resource": "arn:aws:iam::111122223333:role/artie-acme-karpenter-node",
+      "Sid": "PassOnlyTheNodeRole"
+    },
+    {
+      "Action": [
+        "ec2:TerminateInstances",
+        "ec2:RebootInstances",
+        "ec2:ModifyVolume",
+        "ec2:DetachVolume",
+        "ec2:DetachNetworkInterface",
+        "ec2:DeleteVolume",
+        "ec2:AttachVolume",
+        "ec2:AttachNetworkInterface"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/kubernetes.io/cluster/artie-acme": "owned"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:111122223333:volume/*",
+        "arn:aws:ec2:us-east-1:111122223333:instance/*"
+      ],
+      "Sid": "OnlyThisClustersDisksAndInstances"
+    },
+    {
+      "Action": [
+        "ec2:UnassignPrivateIpAddresses",
+        "ec2:RunInstances",
+        "ec2:ModifyNetworkInterfaceAttribute",
+        "ec2:DetachNetworkInterface",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AttachNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:AssignIpv6Addresses"
+      ],
+      "Condition": {
+        "ArnNotEquals": {
+          "ec2:Subnet": [
+            "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-a",
+            "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-b"
+          ]
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:network-interface/*",
+      "Sid": "OnlyNetworkInterfacesInTheseSubnets"
+    },
+    {
+      "Action": "ec2:CreateNetworkInterface",
+      "Condition": {
+        "StringNotEquals": {
+          "ec2:SubnetID": [
+            "subnet-a",
+            "subnet-b"
+          ]
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:subnet/*",
+      "Sid": "CreateNetworkInterfacesOnlyInTheseSubnets"
+    },
+    {
+      "Action": "ec2:CreateTags",
+      "Condition": {
+        "ArnNotEquals": {
+          "ec2:Subnet": [
+            "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-a",
+            "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-b"
+          ]
+        },
+        "Null": {
+          "ec2:Subnet": "false"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:network-interface/*",
+      "Sid": "TagNetworkInterfacesOnlyInTheseSubnets"
+    },
+    {
+      "Action": [
+        "elasticfilesystem:*",
+        "ec2:*"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "*",
+      "Sid": "OnlyThisRegion"
+    },
+    {
+      "Action": "ec2:CreateVolume",
+      "Effect": "Deny",
+      "Resource": "arn:aws:ec2:*::snapshot/*",
+      "Sid": "NoDisksFromSnapshots"
+    },
+    {
+      "Action": [
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchGetImage",
+        "ecr:BatchCheckLayerAvailability"
+      ],
+      "Effect": "Deny",
+      "Resource": "arn:aws:ecr:*:111122223333:repository/*",
+      "Sid": "NoImagesFromThisAccount"
+    },
+    {
+      "Action": [
+        "elasticfilesystem:TagResource",
+        "elasticfilesystem:CreateAccessPoint"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestTag/eks:eks-cluster-name": "artie-acme"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "*",
+      "Sid": "OnlyThisClustersAccessPoints"
+    },
+    {
+      "Action": "elasticfilesystem:TagResource",
+      "Condition": {
+        "StringNotEquals": {
+          "elasticfilesystem:CreateAction": "CreateAccessPoint"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "*",
+      "Sid": "TagAccessPointsOnlyAtCreation"
+    },
+    {
+      "Action": "elasticfilesystem:DeleteAccessPoint",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/eks:eks-cluster-name": "artie-acme"
+        }
+      },
+      "Effect": "Deny",
+      "Resource": "*",
+      "Sid": "DeleteOnlyThisClustersAccessPoints"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Optional · Customer-managed node groups (artie_can_create_nodegroups = false)</summary>
+
+**Customer-managed node groups (artie_can_create_nodegroups = false)**
+
+From **artie-acme-artie-deploy · artie-deploy**, remove `Nodegroups`, `PassNodeRoleToEks`.
+
+</details>
+
+<details>
+<summary>Optional · PrivateLink (enable_privatelink = true)</summary>
+
+**PrivateLink (enable_privatelink = true)**
+
+#### artie-acme-artie-deploy · privatelink
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "ec2:DescribeVpcEndpoints",
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "ReadEndpoints"
+    },
+    {
+      "Action": "ec2:CreateVpcEndpoint",
+      "Effect": "Allow",
+      "Resource": [
+        "arn:aws:ec2:us-east-1:111122223333:vpc/vpc-1",
+        "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-b",
+        "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-a",
+        "arn:aws:ec2:us-east-1:111122223333:security-group/sg-cluster"
+      ],
+      "Sid": "CreateEndpointsOnlyInThisNetwork"
+    },
+    {
+      "Action": "ec2:CreateVpcEndpoint",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/ArtieVpcId": "vpc-1",
+          "aws:RequestTag/ManagedBy": "artie-dashboard"
+        },
+        "StringLike": {
+          "ec2:VpceServiceName": "com.amazonaws.vpce.*"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*",
+      "Sid": "CreateOnlyTaggedEndpoints"
+    },
+    {
+      "Action": "ec2:CreateTags",
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": "CreateVpcEndpoint"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*",
+      "Sid": "TagEndpointsOnlyAtCreation"
+    },
+    {
+      "Action": "ec2:DeleteVpcEndpoints",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/ManagedBy": "artie-dashboard"
+        },
+        "StringEqualsIfExists": {
+          "aws:ResourceTag/ArtieVpcId": "vpc-1"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/*",
+      "Sid": "DeleteOnlyArtieEndpoints"
+    },
+    {
+      "Action": "vpce:AllowMultiRegion",
+      "Effect": "Allow",
+      "Resource": "*",
+      "Sid": "ReachServicesInOtherRegions"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Optional · Redshift staging (enable_redshift_staging = true)</summary>
+
+**Redshift staging (enable_redshift_staging = true)**
+
+#### artie-acme-redshift-staging · trust policy
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "sts:ExternalId": "fedcba9876543210"
+        }
+      },
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::444455556666:user/artie"
+      }
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-redshift-staging · redshift-staging
+
+```json
+{
+  "Statement": [
+    {
+      "Action": "s3:ListBucket",
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-rs-artie-acme-us-east-1"
+    },
+    {
+      "Action": [
+        "s3:PutObject",
+        "s3:GetObject"
+      ],
+      "Effect": "Allow",
+      "Resource": "arn:aws:s3:::artie-rs-artie-acme-us-east-1/*"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Optional · Customer-managed disk key (ebs_kms_key_arn)</summary>
+
+**Customer-managed disk key (ebs_kms_key_arn)**
+
+#### artie-acme-boundary · permissions boundary · add these statements
+
+```json
+[
+  {
+    "Action": [
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+      "kms:Encrypt",
+      "kms:DescribeKey",
+      "kms:Decrypt",
+      "kms:CreateGrant"
+    ],
+    "Effect": "Allow",
+    "Resource": "arn:aws:kms:us-east-1:111122223333:key/disks",
+    "Sid": "OneKey"
+  }
+]
+```
+
+#### artie-acme-ebs-csi-driver · ebs-kms
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:Encrypt",
+        "kms:DescribeKey",
+        "kms:Decrypt"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ec2.us-east-1.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/disks",
+      "Sid": "DisksOnOneKey"
+    },
+    {
+      "Action": "kms:CreateGrant",
+      "Condition": {
+        "Bool": {
+          "kms:GrantIsForAWSResource": "true"
+        },
+        "StringEquals": {
+          "kms:ViaService": "ec2.us-east-1.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/disks",
+      "Sid": "GrantsOnlyForDisks"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+#### artie-acme-karpenter-controller · ebs-kms
+
+```json
+{
+  "Statement": [
+    {
+      "Action": [
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:Encrypt",
+        "kms:DescribeKey",
+        "kms:Decrypt"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ec2.us-east-1.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/disks",
+      "Sid": "DisksOnOneKey"
+    },
+    {
+      "Action": "kms:CreateGrant",
+      "Condition": {
+        "Bool": {
+          "kms:GrantIsForAWSResource": "true"
+        },
+        "StringEquals": {
+          "kms:ViaService": "ec2.us-east-1.amazonaws.com"
+        }
+      },
+      "Effect": "Allow",
+      "Resource": "arn:aws:kms:us-east-1:111122223333:key/disks",
+      "Sid": "GrantsOnlyForDisks"
+    }
+  ],
+  "Version": "2012-10-17"
+}
+```
+
+</details>
+
+<details>
+<summary>Optional · Private container images (image_repositories)</summary>
+
+**Private container images (image_repositories)**
+
+From **artie-acme-boundary · permissions boundary**, remove `NoImagesFromThisAccount`.
+
+#### artie-acme-boundary · permissions boundary · add these statements
+
+```json
+[
+  {
+    "Action": [
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:BatchGetImage",
+      "ecr:BatchCheckLayerAvailability"
+    ],
+    "Condition": {
+      "StringEquals": {
+        "aws:ResourceAccount": "111122223333"
+      }
+    },
+    "Effect": "Deny",
+    "NotResource": [
+      "arn:aws:ecr:us-east-1:111122223333:repository/mirror/reader",
+      "arn:aws:ecr:us-east-1:111122223333:repository/artie/*"
+    ],
+    "Sid": "NoImagesFromThisAccount"
+  }
+]
+```
+
+</details>
+
+<details>
+<summary>Optional · Claim check buckets (claim_check_buckets)</summary>
+
+**Claim check buckets (claim_check_buckets)**
+
+From **artie-acme-boundary · permissions boundary**, remove `ArtieBuckets`.
+
+#### artie-acme-boundary · permissions boundary · add these statements
+
+```json
+[
+  {
+    "Action": [
+      "s3:PutObject",
+      "s3:ListBucket",
+      "s3:GetObject",
+      "s3:DeleteObject",
+      "s3:AbortMultipartUpload"
+    ],
+    "Effect": "Allow",
+    "Resource": [
+      "arn:aws:s3:::artie-kts-artie-acme-us-east-1/*",
+      "arn:aws:s3:::artie-kts-artie-acme-us-east-1",
+      "arn:aws:s3:::artie-cc-example-us-east-1/*",
+      "arn:aws:s3:::artie-cc-example-us-east-1"
+    ],
+    "Sid": "ArtieBuckets"
+  }
+]
+```
+
+From **artie-acme-artie-deploy · artie-deploy**, remove `ArtieBuckets`.
+
+#### artie-acme-artie-deploy · artie-deploy · add these statements
+
+```json
+[
+  {
+    "Action": [
+      "s3:UntagResource",
+      "s3:TagResource",
+      "s3:PutLifecycleConfiguration",
+      "s3:PutEncryptionConfiguration",
+      "s3:PutBucketVersioning",
+      "s3:PutBucketTagging",
+      "s3:PutBucketPublicAccessBlock",
+      "s3:ListTagsForResource",
+      "s3:ListBucket*",
+      "s3:GetBucket*",
+      "s3:Get*Configuration",
+      "s3:DeleteBucket",
+      "s3:CreateBucket"
+    ],
+    "Effect": "Allow",
+    "Resource": [
+      "arn:aws:s3:::artie-kts-artie-acme-us-east-1",
+      "arn:aws:s3:::artie-cc-example-us-east-1"
+    ],
+    "Sid": "ArtieBuckets"
+  }
+]
+```
+
+</details>
+
+<!-- END GENERATED IAM -->
+
+To regenerate this section after changing the module, run `terraform init` and `python3 tools/iam.py` from the module root. The generator uses offline tests.
