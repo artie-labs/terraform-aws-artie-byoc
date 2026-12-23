@@ -161,7 +161,6 @@ These examples use a fictitious cluster (`artie-acme`) in `us-east-1`. Account I
 Start with the default policies. Each optional section shows how one setting changes those policies. If `create_nodegroup_service_linked_role = false`, Terraform skips creation of the EKS service-linked role.
 
 <!-- BEGIN GENERATED IAM -->
-<!-- CI refresh test -->
 
 <details>
 <summary>Role assignments, AWS-managed policies and EKS access</summary>
