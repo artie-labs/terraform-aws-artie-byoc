@@ -35,3 +35,8 @@ run "claim_check" {
   command = apply
   variables { claim_check_buckets = ["artie-cc-example-us-east-1"] }
 }
+
+run "node_ssm" {
+  command = apply
+  variables { enable_node_ssm = true }
+}

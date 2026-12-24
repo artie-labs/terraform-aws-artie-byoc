@@ -14,8 +14,8 @@ locals {
   oidc_url    = trimprefix(aws_eks_cluster.cluster.identity[0].oidc[0].issuer, "https://")
   subnet_arns = [for id in var.subnet_ids : "${local.ec2}:subnet/${id}"]
 
-  # Artie expects exactly this name.
-  kafka_bucket  = "artie-kts-${var.cluster_name}-${local.region}"
+  # Artie expects exactly this name, unless the bucket already exists.
+  kafka_bucket  = coalesce(var.kafka_bucket_name, "artie-kts-${var.cluster_name}-${local.region}")
   artie_buckets = concat([local.kafka_bucket], var.claim_check_buckets)
   bucket_arns   = [for b in local.artie_buckets : "arn:aws:s3:::${b}"]
 
@@ -25,7 +25,7 @@ locals {
 
 resource "aws_eks_cluster" "cluster" {
   name                      = var.cluster_name
-  role_arn                  = aws_iam_role.service["cluster"].arn
+  role_arn                  = local.cluster_role_arn
   version                   = var.kubernetes_version
   enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
@@ -58,7 +58,7 @@ resource "aws_iam_openid_connect_provider" "cluster" {
 
 # The load balancer controller in the cluster finds its subnets by this tag.
 resource "aws_ec2_tag" "cluster_subnets" {
-  count = length(var.subnet_ids) + length(var.load_balancer_subnet_ids)
+  count = var.tag_subnets ? length(var.subnet_ids) + length(var.load_balancer_subnet_ids) : 0
 
   resource_id = concat(var.subnet_ids, var.load_balancer_subnet_ids)[count.index]
   key         = local.cluster_tag
@@ -66,7 +66,7 @@ resource "aws_ec2_tag" "cluster_subnets" {
 }
 
 resource "aws_ec2_tag" "load_balancer_subnets" {
-  count = length(var.load_balancer_subnet_ids)
+  count = var.tag_subnets ? length(var.load_balancer_subnet_ids) : 0
 
   resource_id = var.load_balancer_subnet_ids[count.index]
   key         = "kubernetes.io/role/elb"
@@ -75,7 +75,7 @@ resource "aws_ec2_tag" "load_balancer_subnets" {
 
 # Without this, AWS can put an internal load balancer in a public subnet.
 resource "aws_ec2_tag" "internal_load_balancer_subnets" {
-  count = length(var.subnet_ids)
+  count = var.tag_subnets ? length(var.subnet_ids) : 0
 
   resource_id = var.subnet_ids[count.index]
   key         = "kubernetes.io/role/internal-elb"

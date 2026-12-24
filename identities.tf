@@ -1,20 +1,28 @@
 # Roles that AWS services and pods use. Artie can pass them to EKS but cannot change them.
 
 locals {
-  service_roles = {
+  node_policies = concat(
+    ["AmazonEKSWorkerNodePolicy", "AmazonEC2ContainerRegistryReadOnly", "AmazonEKS_CNI_Policy"],
+    var.enable_node_ssm ? ["AmazonSSMManagedInstanceCore"] : [],
+  )
+
+  service_roles = merge(var.cluster_role_arn != null ? {} : {
     cluster = {
       service  = "eks.amazonaws.com"
       policies = ["AmazonEKSClusterPolicy"]
     }
+    }, {
     node = {
       service  = "ec2.amazonaws.com"
-      policies = ["AmazonEKSWorkerNodePolicy", "AmazonEC2ContainerRegistryReadOnly", "AmazonEKS_CNI_Policy"]
+      policies = local.node_policies
     }
     karpenter-node = {
       service  = "ec2.amazonaws.com"
-      policies = ["AmazonEKSWorkerNodePolicy", "AmazonEC2ContainerRegistryReadOnly", "AmazonEKS_CNI_Policy"]
+      policies = local.node_policies
     }
-  }
+  })
+
+  cluster_role_arn = var.cluster_role_arn != null ? var.cluster_role_arn : aws_iam_role.service["cluster"].arn
 
   # Each role trusts only its own service account, through the cluster's OIDC provider.
   pod_roles = {
@@ -103,8 +111,8 @@ data "aws_iam_policy_document" "pod_trust" {
 resource "aws_iam_role" "pod" {
   for_each = local.pod_roles
 
-  # Artie expects this name for the Kafka role.
-  name                 = each.key == "kafka-tiered-storage" ? "${var.cluster_name}-${local.region}-kts" : "${var.cluster_name}-${each.key}"
+  # Artie expects this name for the Kafka role, unless the role already exists.
+  name                 = each.key == "kafka-tiered-storage" ? coalesce(var.kafka_role_name, "${var.cluster_name}-${local.region}-kts") : "${var.cluster_name}-${each.key}"
   assume_role_policy   = data.aws_iam_policy_document.pod_trust[each.key].json
   permissions_boundary = aws_iam_policy.boundary.arn
 }

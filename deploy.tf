@@ -120,7 +120,7 @@ data "aws_iam_policy_document" "deploy" {
     sid     = "ReadRoles"
     actions = ["iam:GetRole", "iam:ListAttachedRolePolicies"]
     resources = concat(local.driver_role_arns, [
-      aws_iam_role.service["cluster"].arn,
+      local.cluster_role_arn,
       aws_iam_role.service["node"].arn,
       "arn:aws:iam::${local.account_id}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup",
     ])

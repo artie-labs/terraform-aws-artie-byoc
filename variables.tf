@@ -113,3 +113,47 @@ variable "image_repositories" {
     error_message = "Each item must be a repository name, for example artie/reader, or a prefix that ends with /*, for example artie/*."
   }
 }
+
+# The inputs below are for a cluster that existed before this module. Leave them out for a new cluster.
+
+variable "cluster_role_arn" {
+  type        = string
+  default     = null
+  description = "ARN of the IAM role that an existing cluster already uses. AWS cannot change the role of a cluster. The module then does not create or change a cluster role. Leave null for a new cluster."
+
+  validation {
+    condition     = var.cluster_role_arn == null || can(regex("^arn:aws:iam::[0-9]{12}:role/[^*?]+$", var.cluster_role_arn))
+    error_message = "cluster_role_arn must be the full ARN of one IAM role."
+  }
+}
+
+variable "kafka_bucket_name" {
+  type        = string
+  default     = null
+  description = "Exact name of an existing Kafka tiered storage bucket. Leave null to use artie-kts-<cluster>-<region>."
+
+  validation {
+    condition     = var.kafka_bucket_name == null || can(regex("^artie-[a-z0-9-]{1,57}$", var.kafka_bucket_name))
+    error_message = "kafka_bucket_name must start with artie- and have only lowercase letters, digits and hyphens."
+  }
+}
+
+variable "kafka_role_name" {
+  type        = string
+  default     = null
+  description = "Exact name of an existing Kafka tiered storage role. Leave null to use <cluster>-<region>-kts."
+}
+
+variable "tag_subnets" {
+  type        = bool
+  default     = true
+  nullable    = false
+  description = "Tag the subnets so that load balancers find them. Set to false if you manage the subnet tags yourself. On an existing cluster, new tags can move load balancers to other subnets."
+}
+
+variable "enable_node_ssm" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "Let the AWS Systems Manager agent run on the nodes, for example for your own security scanner. It cannot read Parameter Store."
+}

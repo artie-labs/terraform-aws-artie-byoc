@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- New settings to bring a cluster that Artie built before this module under the module, with no new cluster: `cluster_role_arn`, `kafka_bucket_name`, `kafka_role_name` and `tag_subnets`. See "Settings for a cluster that already exists" in the README.
+- `enable_node_ssm`: lets the AWS Systems Manager agent run on the nodes. The default is `false`.
+- If you leave the new settings out, the plan shows no changes.
+
 ## 1.2.1
 
 - The README now lists the default IAM policies and shows which permissions each optional setting changes. This release does not change resources or permissions.

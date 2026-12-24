@@ -64,6 +64,33 @@ data "aws_iam_policy_document" "boundary" {
     resources = ["arn:aws:ssm:${local.region}::parameter/aws/service/*"]
   }
 
+  dynamic "statement" {
+    for_each = var.enable_node_ssm ? [1] : []
+
+    content {
+      sid = "SystemsManagerAgent"
+      # AmazonSSMManagedInstanceCore without ssm:GetParameter*, which would let nodes read every parameter in the account.
+      actions = [
+        "ec2messages:*",
+        "ssm:DescribeAssociation",
+        "ssm:DescribeDocument",
+        "ssm:GetDeployablePatchSnapshotForInstance",
+        "ssm:GetDocument",
+        "ssm:GetManifest",
+        "ssm:ListAssociations",
+        "ssm:ListInstanceAssociations",
+        "ssm:PutComplianceItems",
+        "ssm:PutConfigurePackageResult",
+        "ssm:PutInventory",
+        "ssm:UpdateAssociationStatus",
+        "ssm:UpdateInstanceAssociationStatus",
+        "ssm:UpdateInstanceInformation",
+        "ssmmessages:*",
+      ]
+      resources = ["*"]
+    }
+  }
+
   statement {
     sid       = "ArtieBuckets"
     actions   = ["s3:AbortMultipartUpload", "s3:DeleteObject", "s3:GetObject", "s3:ListBucket", "s3:PutObject"]
