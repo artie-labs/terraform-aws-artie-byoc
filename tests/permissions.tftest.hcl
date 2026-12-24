@@ -527,6 +527,7 @@ run "boundary_fits_the_aws_size_limit_with_two_image_repositories" {
     claim_check_buckets     = ["artie-cc-00000000-0000-0000-0000-000000000000-us-east-1"]
     ebs_kms_key_arn         = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
     enable_privatelink      = true
+    enable_node_ssm         = true
     enable_redshift_staging = true
     image_repositories      = ["artie/reader", "artie/transfer"]
     redshift_staging_id     = "fedcba9876543210"
@@ -608,4 +609,120 @@ run "refuses_two_subnets_in_one_zone" {
   }
 
   expect_failures = [aws_efs_mount_target.artie]
+}
+
+run "adopt_inputs_change_nothing_by_default" {
+  command = apply
+
+  assert {
+    condition     = contains(keys(aws_iam_role.service), "cluster") && aws_eks_cluster.cluster.role_arn == aws_iam_role.service["cluster"].arn
+    error_message = "A new cluster must get its own cluster role."
+  }
+
+  assert {
+    condition     = length(aws_ec2_tag.cluster_subnets) == 4 && length(aws_ec2_tag.load_balancer_subnets) == 2 && length(aws_ec2_tag.internal_load_balancer_subnets) == 2
+    error_message = "The subnets must be tagged by default."
+  }
+
+  assert {
+    condition     = !anytrue([for k in keys(aws_iam_role_policy_attachment.service) : endswith(k, "/AmazonSSMManagedInstanceCore")])
+    error_message = "Systems Manager must be off by default."
+  }
+
+  assert {
+    condition     = !anytrue([for s in jsondecode(aws_iam_policy.boundary.policy).Statement : try(s.Sid, "") == "SystemsManagerAgent"])
+    error_message = "The boundary must not allow Systems Manager by default."
+  }
+}
+
+run "adopt_an_existing_cluster" {
+  command = apply
+
+  variables {
+    cluster_role_arn  = "arn:aws:iam::111122223333:role/artie-eks-cluster-role"
+    kafka_bucket_name = "artie-acme-kafka-old"
+    kafka_role_name   = "artie-acme-kafka-tiered-storage"
+    tag_subnets       = false
+    enable_node_ssm   = true
+  }
+
+  assert {
+    condition     = !contains(keys(aws_iam_role.service), "cluster") && !anytrue([for k in keys(aws_iam_role_policy_attachment.service) : startswith(k, "cluster/")])
+    error_message = "The module must not create or change a cluster role when cluster_role_arn is set."
+  }
+
+  assert {
+    condition     = aws_eks_cluster.cluster.role_arn == "arn:aws:iam::111122223333:role/artie-eks-cluster-role"
+    error_message = "The cluster must keep its existing role."
+  }
+
+  assert {
+    condition     = contains(flatten([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s.Resource if try(s.Sid, "") == "ReadRoles"]), "arn:aws:iam::111122223333:role/artie-eks-cluster-role")
+    error_message = "The deploy role must be able to read the existing cluster role."
+  }
+
+  assert {
+    condition     = toset(flatten([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s.Resource if contains(flatten([s.Action]), "iam:PassRole")])) == toset([for r in ["node", "ebs-csi-driver", "efs-csi-driver"] : "arn:aws:iam::111122223333:role/artie-acme-${r}"])
+    error_message = "The deploy role must not pass the existing cluster role."
+  }
+
+  assert {
+    condition     = aws_iam_role.pod["kafka-tiered-storage"].name == "artie-acme-kafka-tiered-storage" && aws_iam_role.pod["kafka-tiered-storage"].permissions_boundary == aws_iam_policy.boundary.arn
+    error_message = "The Kafka role must keep its existing name and get the boundary."
+  }
+
+  assert {
+    condition     = contains(flatten([for s in jsondecode(aws_iam_role_policy.deploy.policy).Statement : s.Resource]), "arn:aws:s3:::artie-acme-kafka-old") && !strcontains(aws_iam_role_policy.deploy.policy, "artie-kts-artie-acme-us-east-1")
+    error_message = "The deploy role must use the existing Kafka bucket only."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_policy.boundary.policy, "arn:aws:s3:::artie-acme-kafka-old") && !strcontains(aws_iam_policy.boundary.policy, "artie-kts-artie-acme-us-east-1")
+    error_message = "The boundary must use the existing Kafka bucket only."
+  }
+
+  assert {
+    condition     = length(aws_ec2_tag.cluster_subnets) + length(aws_ec2_tag.load_balancer_subnets) + length(aws_ec2_tag.internal_load_balancer_subnets) == 0
+    error_message = "tag_subnets = false must not tag any subnet."
+  }
+
+  assert {
+    condition     = alltrue([for r in ["node", "karpenter-node"] : contains(keys(aws_iam_role_policy_attachment.service), "${r}/AmazonSSMManagedInstanceCore")])
+    error_message = "enable_node_ssm must attach the Systems Manager policy to both node roles."
+  }
+
+  assert {
+    condition     = length([for s in jsondecode(aws_iam_policy.boundary.policy).Statement : s if try(s.Sid, "") == "SystemsManagerAgent" && s.Effect == "Allow"]) == 1
+    error_message = "enable_node_ssm must let the Systems Manager agent through the boundary."
+  }
+
+  assert {
+    condition     = toset(flatten([for s in jsondecode(aws_iam_policy.boundary.policy).Statement : s.Action if try(s.Sid, "") == "SystemsManagerAgent"])) == toset(["ec2messages:AcknowledgeMessage", "ec2messages:DeleteMessage", "ec2messages:FailMessage", "ec2messages:GetEndpoint", "ec2messages:GetMessages", "ec2messages:SendReply", "ssm:DescribeAssociation", "ssm:DescribeDocument", "ssm:GetDeployablePatchSnapshotForInstance", "ssm:GetDocument", "ssm:GetManifest", "ssm:ListAssociations", "ssm:ListInstanceAssociations", "ssm:PutComplianceItems", "ssm:PutConfigurePackageResult", "ssm:PutInventory", "ssm:UpdateAssociationStatus", "ssm:UpdateInstanceAssociationStatus", "ssm:UpdateInstanceInformation", "ssmmessages:CreateControlChannel", "ssmmessages:CreateDataChannel", "ssmmessages:OpenControlChannel", "ssmmessages:OpenDataChannel"])
+    error_message = "The Systems Manager statement must have only the agent actions. Nodes must not read the account's Parameter Store."
+  }
+
+  assert {
+    condition     = length(jsonencode(jsondecode(aws_iam_policy.boundary.policy))) <= 6144
+    error_message = "AWS refuses a managed policy over 6,144 characters."
+  }
+}
+
+run "refuses_a_cluster_role_that_is_not_an_arn" {
+  command = plan
+
+  variables {
+    cluster_role_arn = "artie-eks-cluster-role"
+  }
+
+  expect_failures = [var.cluster_role_arn]
+}
+
+run "refuses_a_kafka_bucket_outside_artie" {
+  command = plan
+
+  variables {
+    kafka_bucket_name = "acme-data"
+  }
+
+  expect_failures = [var.kafka_bucket_name]
 }

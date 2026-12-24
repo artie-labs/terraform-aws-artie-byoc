@@ -124,12 +124,18 @@ def render():
         "disks": "Customer-managed disk key (ebs_kms_key_arn)",
         "images": "Private container images (image_repositories)",
         "claim_check": "Claim check buckets (claim_check_buckets)",
+        "node_ssm": "Systems Manager on the nodes (enable_node_ssm)",
     }
+    # Options that attach AWS-managed policies. Their full role configuration is shown.
+    changes_access = {"node_ssm"}
     for key, title in options.items():
         other_access, other_docs = documents(runs[key])
+        delta = []
         if other_access != access:
-            raise ValueError(f"Review role assignments for {key}")
-        delta = list(changes(policies, other_docs))
+            if key not in changes_access:
+                raise ValueError(f"Review role assignments for {key}")
+            delta.append(section("Role and cluster configuration", other_access))
+        delta += changes(policies, other_docs)
         if not delta:
             raise ValueError(f"Expected different permissions for {key}")
         blocks.append(details("Optional · " + title, [f"**{title}**", *delta]))

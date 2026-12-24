@@ -110,6 +110,18 @@ Artie runs Kafka in the cluster with Strimzi. This module does not support Amazo
 | `use_ebs_kms_key` | None | Set to `true` if the same Terraform creates the key in `ebs_kms_key_arn`. Do not set it if the key already exists. |
 | `force_destroy_state_bucket` | `false` | Set to `true` only to delete the module. See "Delete". |
 
+### Settings for a cluster that already exists
+
+Use these only if Artie built your cluster before this module, and Artie sends you the values. Leave them out for a new cluster.
+
+| Setting | Default | Use |
+| --- | --- | --- |
+| `cluster_role_arn` | None | The ARN of the role that the cluster uses now. AWS cannot change the role of a cluster, so without it the plan replaces the cluster. The module then does not create or change a cluster role. |
+| `kafka_bucket_name` | `artie-kts-<cluster>-<region>` | The name of the Kafka tiered storage bucket, if it has a different name |
+| `kafka_role_name` | `<cluster>-<region>-kts` | The name of the Kafka tiered storage role, if it has a different name |
+| `tag_subnets` | `true` | Set to `false` if you manage the subnet tags yourself. On a cluster that already exists, new tags can move load balancers to other subnets. |
+| `enable_node_ssm` | `false` | Set to `true` to let the AWS Systems Manager agent run on the nodes, for example for your own security scanner. The nodes still cannot read Parameter Store. |
+
 ## Updates
 
 Each release has a version number, and `CHANGELOG.md` tells what changed. To update, change `version` in your `module` block. Then run `terraform init -upgrade`, examine `terraform plan`, and run `terraform apply`. Nothing changes in your account until you apply.
@@ -1412,6 +1424,122 @@ From **artie-acme-artie-deploy · artie-deploy**, remove `ArtieBuckets`.
       "arn:aws:s3:::artie-cc-example-us-east-1"
     ],
     "Sid": "ArtieBuckets"
+  }
+]
+```
+
+</details>
+
+<details>
+<summary>Optional · Systems Manager on the nodes (enable_node_ssm)</summary>
+
+**Systems Manager on the nodes (enable_node_ssm)**
+
+#### Role and cluster configuration
+
+```json
+{
+  "AWS-managed policies": {
+    "artie-acme-cluster": [
+      "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+    ],
+    "artie-acme-ebs-csi-driver": [
+      "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+    ],
+    "artie-acme-efs-csi-driver": [
+      "arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"
+    ],
+    "artie-acme-karpenter-node": [
+      "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+      "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+      "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+      "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+    ],
+    "artie-acme-node": [
+      "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+      "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+      "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+      "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+    ]
+  },
+  "Permissions boundaries": {
+    "artie-acme-ebs-csi-driver": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-efs-csi-driver": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-karpenter-controller": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-karpenter-node": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-node": "arn:aws:iam::111122223333:policy/artie-acme-boundary",
+    "artie-acme-us-east-1-kts": "arn:aws:iam::111122223333:policy/artie-acme-boundary"
+  },
+  "aws_eks_access_entry.artie": {
+    "cluster_name": "artie-acme",
+    "kubernetes_groups": [],
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-artie-deploy"
+  },
+  "aws_eks_access_entry.karpenter_node": {
+    "cluster_name": "artie-acme",
+    "kubernetes_groups": [],
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-karpenter-node",
+    "type": "EC2_LINUX"
+  },
+  "aws_eks_access_policy_association.artie": {
+    "access_scope": [
+      {
+        "namespaces": null,
+        "type": "cluster"
+      }
+    ],
+    "policy_arn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+    "principal_arn": "arn:aws:iam::111122223333:role/artie-acme-artie-deploy"
+  },
+  "aws_iam_instance_profile.karpenter_node": {
+    "name": "artie-acme-karpenter-node",
+    "role": "artie-acme-karpenter-node"
+  },
+  "aws_iam_openid_connect_provider.cluster": {
+    "client_id_list": [
+      "sts.amazonaws.com"
+    ],
+    "url": "https://oidc.example/id/X"
+  },
+  "aws_iam_service_linked_role.nodegroup[0]": {
+    "aws_service_name": "eks-nodegroup.amazonaws.com"
+  }
+}
+```
+
+#### artie-acme-boundary · permissions boundary · add these statements
+
+```json
+[
+  {
+    "Action": [
+      "ssmmessages:OpenDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:CreateControlChannel",
+      "ssm:UpdateInstanceInformation",
+      "ssm:UpdateInstanceAssociationStatus",
+      "ssm:UpdateAssociationStatus",
+      "ssm:PutInventory",
+      "ssm:PutConfigurePackageResult",
+      "ssm:PutComplianceItems",
+      "ssm:ListInstanceAssociations",
+      "ssm:ListAssociations",
+      "ssm:GetManifest",
+      "ssm:GetDocument",
+      "ssm:GetDeployablePatchSnapshotForInstance",
+      "ssm:DescribeDocument",
+      "ssm:DescribeAssociation",
+      "ec2messages:SendReply",
+      "ec2messages:GetMessages",
+      "ec2messages:GetEndpoint",
+      "ec2messages:FailMessage",
+      "ec2messages:DeleteMessage",
+      "ec2messages:AcknowledgeMessage"
+    ],
+    "Effect": "Allow",
+    "Resource": "*",
+    "Sid": "SystemsManagerAgent"
   }
 ]
 ```

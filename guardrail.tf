@@ -64,6 +64,42 @@ data "aws_iam_policy_document" "boundary" {
     resources = ["arn:aws:ssm:${local.region}::parameter/aws/service/*"]
   }
 
+  dynamic "statement" {
+    for_each = var.enable_node_ssm ? [1] : []
+
+    content {
+      sid = "SystemsManagerAgent"
+      # Lets the Systems Manager agent on the nodes run commands, for example for a security scanner.
+      # Same as AmazonSSMManagedInstanceCore, except nodes cannot read Parameter Store.
+      actions = [
+        "ec2messages:AcknowledgeMessage",
+        "ec2messages:DeleteMessage",
+        "ec2messages:FailMessage",
+        "ec2messages:GetEndpoint",
+        "ec2messages:GetMessages",
+        "ec2messages:SendReply",
+        "ssm:DescribeAssociation",
+        "ssm:DescribeDocument",
+        "ssm:GetDeployablePatchSnapshotForInstance",
+        "ssm:GetDocument",
+        "ssm:GetManifest",
+        "ssm:ListAssociations",
+        "ssm:ListInstanceAssociations",
+        "ssm:PutComplianceItems",
+        "ssm:PutConfigurePackageResult",
+        "ssm:PutInventory",
+        "ssm:UpdateAssociationStatus",
+        "ssm:UpdateInstanceAssociationStatus",
+        "ssm:UpdateInstanceInformation",
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel",
+      ]
+      resources = ["*"]
+    }
+  }
+
   statement {
     sid       = "ArtieBuckets"
     actions   = ["s3:AbortMultipartUpload", "s3:DeleteObject", "s3:GetObject", "s3:ListBucket", "s3:PutObject"]
