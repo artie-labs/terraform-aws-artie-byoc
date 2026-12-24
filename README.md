@@ -1513,7 +1513,10 @@ From **artie-acme-artie-deploy · artie-deploy**, remove `ArtieBuckets`.
 [
   {
     "Action": [
-      "ssmmessages:*",
+      "ssmmessages:OpenDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:CreateControlChannel",
       "ssm:UpdateInstanceInformation",
       "ssm:UpdateInstanceAssociationStatus",
       "ssm:UpdateAssociationStatus",
@@ -1527,7 +1530,12 @@ From **artie-acme-artie-deploy · artie-deploy**, remove `ArtieBuckets`.
       "ssm:GetDeployablePatchSnapshotForInstance",
       "ssm:DescribeDocument",
       "ssm:DescribeAssociation",
-      "ec2messages:*"
+      "ec2messages:SendReply",
+      "ec2messages:GetMessages",
+      "ec2messages:GetEndpoint",
+      "ec2messages:FailMessage",
+      "ec2messages:DeleteMessage",
+      "ec2messages:AcknowledgeMessage"
     ],
     "Effect": "Allow",
     "Resource": "*",
