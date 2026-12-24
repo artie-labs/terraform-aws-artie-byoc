@@ -69,9 +69,8 @@ data "aws_iam_policy_document" "boundary" {
 
     content {
       sid = "SystemsManagerAgent"
-      # AmazonSSMManagedInstanceCore without ssm:GetParameter*, which would let nodes read every parameter in the account.
-      # The agent gets Run Command jobs and sends results through ec2messages, and Session Manager sessions through
-      # ssmmessages. These are all the actions of both, listed instead of "*". They have no resource-level permissions.
+      # Lets the Systems Manager agent on the nodes run commands, for example for a security scanner.
+      # Same as AmazonSSMManagedInstanceCore, except nodes cannot read Parameter Store.
       actions = [
         "ec2messages:AcknowledgeMessage",
         "ec2messages:DeleteMessage",
