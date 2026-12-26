@@ -30,7 +30,7 @@ resource "aws_eks_cluster" "cluster" {
   enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
   access_config {
-    authentication_mode                         = "API"
+    authentication_mode                         = var.authentication_mode
     bootstrap_cluster_creator_admin_permissions = true
   }
 

@@ -119,6 +119,7 @@ Use these only if Artie built your cluster before this module, and Artie sends y
 | `cluster_role_arn` | None | The ARN of the role that the cluster uses now. AWS cannot change the role of a cluster, so without it the plan replaces the cluster. The module then does not create or change a cluster role. |
 | `kafka_bucket_name` | `artie-kts-<cluster>-<region>` | The name of the Kafka tiered storage bucket, if it has a different name |
 | `kafka_role_name` | `<cluster>-<region>-kts` | The name of the Kafka tiered storage role, if it has a different name |
+| `authentication_mode` | `API` | Set to `API_AND_CONFIG_MAP` to keep the `aws-auth` ConfigMap working, for example if your team signs in through it. With `API`, only EKS access entries work, and AWS cannot change it back. |
 | `tag_subnets` | `true` | Set to `false` if you manage the subnet tags yourself. On a cluster that already exists, new tags can move load balancers to other subnets. |
 | `enable_node_ssm` | `false` | Set to `true` to let the AWS Systems Manager agent run on the nodes, for example for your own security scanner. The nodes still cannot read Parameter Store. |
 

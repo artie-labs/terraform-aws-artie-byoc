@@ -620,6 +620,11 @@ run "adopt_inputs_change_nothing_by_default" {
   }
 
   assert {
+    condition     = aws_eks_cluster.cluster.access_config[0].authentication_mode == "API"
+    error_message = "A new cluster must use access entries only."
+  }
+
+  assert {
     condition     = length(aws_ec2_tag.cluster_subnets) == 4 && length(aws_ec2_tag.load_balancer_subnets) == 2 && length(aws_ec2_tag.internal_load_balancer_subnets) == 2
     error_message = "The subnets must be tagged by default."
   }
@@ -639,11 +644,17 @@ run "adopt_an_existing_cluster" {
   command = apply
 
   variables {
-    cluster_role_arn  = "arn:aws:iam::111122223333:role/artie-eks-cluster-role"
-    kafka_bucket_name = "artie-acme-kafka-old"
-    kafka_role_name   = "artie-acme-kafka-tiered-storage"
-    tag_subnets       = false
-    enable_node_ssm   = true
+    cluster_role_arn    = "arn:aws:iam::111122223333:role/artie-eks-cluster-role"
+    kafka_bucket_name   = "artie-acme-kafka-old"
+    kafka_role_name     = "artie-acme-kafka-tiered-storage"
+    authentication_mode = "API_AND_CONFIG_MAP"
+    tag_subnets         = false
+    enable_node_ssm     = true
+  }
+
+  assert {
+    condition     = aws_eks_cluster.cluster.access_config[0].authentication_mode == "API_AND_CONFIG_MAP"
+    error_message = "An existing cluster must be able to keep the aws-auth ConfigMap."
   }
 
   assert {
@@ -725,4 +736,14 @@ run "refuses_a_kafka_bucket_outside_artie" {
   }
 
   expect_failures = [var.kafka_bucket_name]
+}
+
+run "refuses_a_cluster_without_access_entries" {
+  command = plan
+
+  variables {
+    authentication_mode = "CONFIG_MAP"
+  }
+
+  expect_failures = [var.authentication_mode]
 }

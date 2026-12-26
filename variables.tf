@@ -144,6 +144,18 @@ variable "kafka_role_name" {
   description = "Exact name of an existing Kafka tiered storage role. Leave null to use <cluster>-<region>-kts."
 }
 
+variable "authentication_mode" {
+  type        = string
+  default     = "API"
+  nullable    = false
+  description = "How AWS identities sign in to the cluster. API uses EKS access entries only. Set to API_AND_CONFIG_MAP to keep the aws-auth ConfigMap working on an existing cluster. AWS cannot change API back."
+
+  validation {
+    condition     = contains(["API", "API_AND_CONFIG_MAP"], var.authentication_mode)
+    error_message = "authentication_mode must be API or API_AND_CONFIG_MAP. Artie signs in with an access entry, so CONFIG_MAP does not work."
+  }
+}
+
 variable "tag_subnets" {
   type        = bool
   default     = true
